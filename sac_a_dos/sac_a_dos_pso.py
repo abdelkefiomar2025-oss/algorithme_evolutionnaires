@@ -1,67 +1,45 @@
-import math
-import random
+# Sac a dos - PSO binaire
 
-valeurs = [60, 100, 120, 80, 30, 90, 45, 70, 55, 40]
-poids = [10, 20, 30, 15, 5, 25, 12, 18, 14, 8]
-capacite = 70
-n = len(valeurs)
+import random, math
 
+poids   = [12, 2, 1, 1, 4, 7, 3, 5]
+valeurs = [ 4, 2, 1, 2, 10, 8, 5, 6]
+CAPACITE = 15
+n = len(poids)
 
-def poids_total(sol):
-    return sum(poids[i] for i in range(n) if sol[i])
+def fitness(x):
+    P = sum(poids[i] * x[i] for i in range(n))
+    V = sum(valeurs[i] * x[i] for i in range(n))
+    if P > CAPACITE:
+        return 0
+    return V
 
+def sigmoide(v):
+    return 1 / (1 + math.exp(-v))
 
-def valeur_totale(sol):
-    return sum(valeurs[i] for i in range(n) if sol[i])
+NB_PART = 20
+NB_ITER = 100
+w, c1, c2 = 0.7, 1.5, 1.5
 
+X = [[random.randint(0, 1) for j in range(n)] for i in range(NB_PART)]
+V = [[0.0] * n for i in range(NB_PART)]
+pbest = [x[:] for x in X]
+gbest = max(X, key=fitness)[:]
 
-def reparer(sol):
-    while poids_total(sol) > capacite:
-        pris = [i for i in range(n) if sol[i]]
-        pire = min(pris, key=lambda i: valeurs[i] / poids[i])
-        sol[pire] = 0
-    return sol
+for it in range(NB_ITER):
+    for i in range(NB_PART):
+        for j in range(n):
+            r1, r2 = random.random(), random.random()
+            V[i][j] = w * V[i][j] + c1 * r1 * (pbest[i][j] - X[i][j]) + c2 * r2 * (gbest[j] - X[i][j])
+            # nouvelle position : 1 avec probabilite sigmoide(v)
+            if random.random() < sigmoide(V[i][j]):
+                X[i][j] = 1
+            else:
+                X[i][j] = 0
+        if fitness(X[i]) > fitness(pbest[i]):
+            pbest[i] = X[i][:]
+            if fitness(X[i]) > fitness(gbest):
+                gbest = X[i][:]
 
-
-def sigmoide(x):
-    x = max(-30, min(30, x))
-    return 1 / (1 + math.exp(-x))
-
-
-def pso_binaire(nb_particules=30, iterations=100, w=0.8, c1=2.0, c2=2.0, vmax=4.0):
-    positions = [reparer([random.randint(0, 1) for _ in range(n)]) for _ in range(nb_particules)]
-    vitesses = [[random.uniform(-1, 1) for _ in range(n)] for _ in range(nb_particules)]
-    pbest = [p[:] for p in positions]
-    pbest_val = [valeur_totale(p) for p in positions]
-    i_best = pbest_val.index(max(pbest_val))
-    gbest = pbest[i_best][:]
-    gbest_val = pbest_val[i_best]
-
-    for it in range(iterations):
-        for i in range(nb_particules):
-            for d in range(n):
-                r1, r2 = random.random(), random.random()
-                v = (w * vitesses[i][d]
-                     + c1 * r1 * (pbest[i][d] - positions[i][d])
-                     + c2 * r2 * (gbest[d] - positions[i][d]))
-                vitesses[i][d] = max(-vmax, min(vmax, v))
-                positions[i][d] = 1 if random.random() < sigmoide(vitesses[i][d]) else 0
-            positions[i] = reparer(positions[i])
-            val = valeur_totale(positions[i])
-            if val > pbest_val[i]:
-                pbest_val[i] = val
-                pbest[i] = positions[i][:]
-                if val > gbest_val:
-                    gbest_val = val
-                    gbest = positions[i][:]
-        if it % 10 == 0:
-            print("iteration", it, "meilleure valeur", gbest_val)
-    return gbest
-
-
-if __name__ == "__main__":
-    sol = pso_binaire()
-    print()
-    print("objets choisis :", [i + 1 for i in range(n) if sol[i]])
-    print("poids :", poids_total(sol), "/", capacite)
-    print("valeur :", valeur_totale(sol))
+print("Objets pris :", gbest)
+print("Valeur :", fitness(gbest), "| Poids :", sum(poids[i] * gbest[i] for i in range(n)))

@@ -1,69 +1,40 @@
-import math
-import random
+# Voyageur de commerce (TSP) - PSO (essaim de particules)
+# Codage "random key" : chaque particule = n reels, on trie les villes selon ces reels -> chemin
+import random, math
 
+n = int(input("Nombre de villes : "))
+villes = [(random.randint(0, 100), random.randint(0, 100)) for i in range(n)]
 
-def generer_villes(n):
-    return [(random.uniform(0, 100), random.uniform(0, 100)) for _ in range(n)]
+def dist(a, b):
+    return math.sqrt((villes[a][0] - villes[b][0])**2 + (villes[a][1] - villes[b][1])**2)
 
+def chemin(x):                             # decodage position -> chemin
+    return sorted(range(n), key=lambda i: x[i])
 
-def matrice_distances(villes):
-    n = len(villes)
-    d = [[0.0] * n for _ in range(n)]
-    for i in range(n):
+def longueur(x):
+    c = chemin(x)
+    return sum(dist(c[i], c[(i + 1) % n]) for i in range(n))
+
+NB_PART = 30
+NB_ITER = 200
+w, c1, c2 = 0.7, 1.5, 1.5                  # inertie, coef. cognitif, coef. social
+
+X = [[random.random() for j in range(n)] for i in range(NB_PART)]   # positions
+V = [[0.0] * n for i in range(NB_PART)]                             # vitesses
+pbest = [x[:] for x in X]                                           # meilleur perso
+gbest = min(X, key=longueur)[:]                                     # meilleur global
+
+for it in range(NB_ITER):
+    for i in range(NB_PART):
         for j in range(n):
-            d[i][j] = math.dist(villes[i], villes[j])
-    return d
+            r1, r2 = random.random(), random.random()
+            # mise a jour de la vitesse puis de la position
+            V[i][j] = w * V[i][j] + c1 * r1 * (pbest[i][j] - X[i][j]) + c2 * r2 * (gbest[j] - X[i][j])
+            X[i][j] = X[i][j] + V[i][j]
+        if longueur(X[i]) < longueur(pbest[i]):
+            pbest[i] = X[i][:]
+            if longueur(X[i]) < longueur(gbest):
+                gbest = X[i][:]
 
-
-def decoder(position):
-    return sorted(range(len(position)), key=lambda i: position[i])
-
-
-def longueur(tour, d):
-    total = 0
-    for i in range(len(tour)):
-        total += d[tour[i]][tour[(i + 1) % len(tour)]]
-    return total
-
-
-def pso(d, nb_particules=60, iterations=400, w=0.7, c1=1.5, c2=1.5):
-    n = len(d)
-    positions = [[random.random() for _ in range(n)] for _ in range(nb_particules)]
-    vitesses = [[0.0] * n for _ in range(nb_particules)]
-    pbest = [p[:] for p in positions]
-    pbest_val = [longueur(decoder(p), d) for p in positions]
-    i_best = pbest_val.index(min(pbest_val))
-    gbest = pbest[i_best][:]
-    gbest_val = pbest_val[i_best]
-
-    for it in range(iterations):
-        for i in range(nb_particules):
-            for k in range(n):
-                r1, r2 = random.random(), random.random()
-                vitesses[i][k] = (w * vitesses[i][k]
-                                  + c1 * r1 * (pbest[i][k] - positions[i][k])
-                                  + c2 * r2 * (gbest[k] - positions[i][k]))
-                positions[i][k] += vitesses[i][k]
-            val = longueur(decoder(positions[i]), d)
-            if val < pbest_val[i]:
-                pbest_val[i] = val
-                pbest[i] = positions[i][:]
-                if val < gbest_val:
-                    gbest_val = val
-                    gbest = positions[i][:]
-        if it % 50 == 0:
-            print("iteration", it, "distance", round(gbest_val, 2))
-    return decoder(gbest), gbest_val
-
-
-if __name__ == "__main__":
-    n = int(input("Nombre de villes : "))
-    while n < 3:
-        n = int(input("Il faut au moins 3 villes : "))
-    villes = generer_villes(n)
-    d = matrice_distances(villes)
-    tour, distance = pso(d)
-    chemin = [v + 1 for v in tour] + [tour[0] + 1]
-    print()
-    print("meilleur circuit :", " -> ".join(map(str, chemin)))
-    print("distance totale :", round(distance, 2))
+print("Meilleur chemin :", chemin(gbest))
+print("Longueur :", round(longueur(gbest), 2))
