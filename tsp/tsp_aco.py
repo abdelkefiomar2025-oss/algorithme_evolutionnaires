@@ -1,4 +1,3 @@
-# Voyageur de commerce (TSP) - ACO (colonie de fourmis)
 import random, math
 
 n = int(input("Nombre de villes : "))
@@ -10,18 +9,18 @@ def dist(a, b):
 def longueur(c):
     return sum(dist(c[i], c[(i + 1) % n]) for i in range(n))
 
-NB_FOURMIS = 20
-NB_ITER = 100
-alpha, beta = 1, 2                         # poids pheromone / poids visibilite
+Nb_Fourmis = 20
+Nb_Iter = 100
+alpha, beta = 1, 2
 rho = 0.5                                  # evaporation
 Q = 100
 
 tau = [[1.0] * n for i in range(n)]        # pheromones initiales
 meilleur, Lmeilleur = None, float("inf")
 
-for it in range(NB_ITER):
+for it in range(Nb_Iter):
     chemins = []
-    for f in range(NB_FOURMIS):
+    for f in range(Nb_Fourmis):
         c = [random.randint(0, n - 1)]     # ville de depart aleatoire
         while len(c) < n:
             i = c[-1]

@@ -25,15 +25,15 @@ def roulette(pop):                         # selection par roulette
             return x
     return pop[-1]
 
-TAILLE_POP = 20
-NB_GEN = 100
+Taille_Pop = 20
+Nb_Gen = 100
 PC, PM = 0.8, 0.1
 
-pop = [[random.randint(0, 1) for i in range(n)] for k in range(TAILLE_POP)]
+pop = [[random.randint(0, 1) for i in range(n)] for k in range(Taille_Pop)]
 
-for gen in range(NB_GEN):
+for gen in range(Nb_Gen):
     nouvelle_pop = []
-    while len(nouvelle_pop) < TAILLE_POP:
+    while len(nouvelle_pop) < Taille_Pop:
         # selection par roulette
         p1 = roulette(pop)
         p2 = roulette(pop)

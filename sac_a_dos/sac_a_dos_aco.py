@@ -1,14 +1,12 @@
-# Sac a dos - ACO
-# chaque fourmi ajoute des objets un par un tant qu'il reste de la place
 import random
 
 poids   = [12, 2, 1, 1, 4, 7, 3, 5]
 valeurs = [ 4, 2, 1, 2, 10, 8, 5, 6]
-CAPACITE = 15
+Capatite = 15
 n = len(poids)
 
-NB_FOURMIS = 10
-NB_ITER = 50
+Nb_Fourmis = 10
+Nb_Iter = 50
 alpha, beta = 1, 2
 rho = 0.5
 
@@ -16,11 +14,11 @@ tau = [1.0] * n                            # pheromone sur chaque objet
 eta = [valeurs[i] / poids[i] for i in range(n)]   # visibilite = valeur/poids
 meilleur, Vmeilleur = None, 0
 
-for it in range(NB_ITER):
+for it in range(Nb_Iter):
     solutions = []
-    for f in range(NB_FOURMIS):
+    for f in range(Nb_Fourmis):
         x = [0] * n
-        place = CAPACITE
+        place = Capatite
         while True:
             candidats = [i for i in range(n) if x[i] == 0 and poids[i] <= place]
             if not candidats:
