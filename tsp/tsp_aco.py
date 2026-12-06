@@ -1,47 +1,147 @@
-import random, math
+# ACO (Optimisation par Colonies de Fourmis) - Problème du voyageur de commerce (TSP)
+# DIFFÉRENCES AVEC LE CODE DONNE :
+# 1) calculer_probabilites : si toutes les villes restantes sont inaccessibles
+#    (distance = inf, cas des villes 6 et 9), la somme des probabilités vaut 0
+#    et le code d'origine faisait 0/0 = nan, puis plantait. Ici, on choisit alors
+#    au hasard (probabilités égales). Le tour obtenu a une longueur inf et dépose
+#    1/inf = 0 phéromone : il est "oublié", comme le veut l'évaporation.
+# 2) choisir_prochaine_ville : on renvoie la dernière ville si, à cause des
+#    arrondis, la somme cumulée n'atteint pas exactement le nombre tiré
+#    (le code d'origine pouvait renvoyer None).
+# 3) colonie_de_fourmis renvoie aussi la meilleure distance (affichage plus simple).
+# Tout le reste (données, paramètres, formules, structure) est identique.
+# =====================================================================
+import random
+import numpy as np
 
-n = int(input("Nombre de villes : "))
-villes = [(random.randint(0, 100), random.randint(0, 100)) for i in range(n)]
+# Matrice des distances entre les villes (inf = pas de route)
+distance_matrix = [
+    [0, 2, 2, 7, 15, 2, 5, 7, 6, 5],
+    [2, 0, 10, 4, 7, 3, 7, 15, 8, 2],
+    [2, 10, 0, 1, 4, 3, 3, 4, 2, 3],
+    [7, 4, 1, 0, 2, 15, 7, 7, 5, 4],
+    [7, 10, 4, 2, 0, 7, 3, 2, 2, 7],
+    [2, 3, 3, 7, 7, 0, 1, 7, 2, 10],
+    [5, 7, 3, 7, 3, 1, 0, 2, 1, float('inf')],
+    [7, 7, 4, 7, 2, 7, 2, 0, 1, 10],
+    [6, 8, 2, 5, 2, 2, 1, 1, 0, 15],
+    [5, 2, 3, 4, 7, 10, float('inf'), 10, 15, 0]
+]
 
-def dist(a, b):
-    return math.sqrt((villes[a][0] - villes[b][0])**2 + (villes[a][1] - villes[b][1])**2) + 0.0001
+# Matrice des phéromones tau_ij, initialisée à une petite valeur tau0 = 0.1
+pheromone_matrix = np.ones_like(distance_matrix) / 10
 
-def longueur(c):
-    return sum(dist(c[i], c[(i + 1) % n]) for i in range(n))
+# Paramètres de l'ACO
+num_ants = 20            # m : nombre de fourmis
+taux_evaporation = 0.5   # rho : part de phéromone conservée à chaque cycle
+depot_pheromones = 1.0   # Q : constante de dépôt
+alpha = 1.0              # importance de la phéromone
+beta = 2.0               # importance de la visibilité (1/distance)
 
-Nb_Fourmis = 20
-Nb_Iter = 100
-alpha, beta = 1, 2
-rho = 0.5                                  # evaporation
-Q = 100
 
-tau = [[1.0] * n for i in range(n)]        # pheromones initiales
-meilleur, Lmeilleur = None, float("inf")
+# Longueur L_k d'un tour (avec retour à la ville de départ)
+def calculer_distance_totale(chemin):
+    distance = 0
+    for i in range(len(chemin) - 1):
+        distance += distance_matrix[chemin[i]][chemin[i + 1]]
+    distance += distance_matrix[chemin[-1]][chemin[0]]  # retour à la ville de départ
+    return distance
 
-for it in range(Nb_Iter):
-    chemins = []
-    for f in range(Nb_Fourmis):
-        c = [random.randint(0, n - 1)]     # ville de depart aleatoire
-        while len(c) < n:
-            i = c[-1]
-            candidats = [j for j in range(n) if j not in c]
-            # proba(i->j) proportionnelle a tau^alpha * (1/d)^beta
-            poids = [tau[i][j]**alpha * (1 / dist(i, j))**beta for j in candidats]
-            c.append(random.choices(candidats, weights=poids)[0])
-        chemins.append(c)
-        if longueur(c) < Lmeilleur:
-            meilleur, Lmeilleur = c, longueur(c)
-    # evaporation
-    for i in range(n):
-        for j in range(n):
-            tau[i][j] *= (1 - rho)
-    # depot : chaque fourmi depose Q/L sur ses aretes
-    for c in chemins:
-        L = longueur(c)
-        for k in range(n):
-            a, b = c[k], c[(k + 1) % n]
-            tau[a][b] += Q / L
-            tau[b][a] += Q / L
 
-print("Meilleur chemin :", meilleur)
-print("Longueur :", round(Lmeilleur, 2))
+# Phase de construction : une fourmi construit un tour complet
+def tour_de_fourmi():
+    ville_depart = random.randint(0, len(distance_matrix) - 1)
+    visite = set([ville_depart])   # mémoire privée de la fourmi
+    chemin = [ville_depart]
+
+    while len(visite) < len(distance_matrix):
+        ville_actuelle = chemin[-1]
+        probabilites = calculer_probabilites(ville_actuelle, visite)
+        prochaine_ville = choisir_prochaine_ville(probabilites)
+        visite.add(prochaine_ville)
+        chemin.append(prochaine_ville)
+
+    return chemin
+
+
+# Règle de transition : p_ij = [tau_ij]^alpha * [eta_ij]^beta / somme(...)
+def calculer_probabilites(ville_actuelle, visite):
+    valeurs_pheromones = pheromone_matrix[ville_actuelle]
+    probabilites = []
+
+    for ville in range(len(distance_matrix)):
+        if ville not in visite:
+            distance = distance_matrix[ville_actuelle][ville]
+            pheromone = valeurs_pheromones[ville]
+            probabilite = (pheromone ** alpha) * ((1 / distance) ** beta)
+            probabilites.append((ville, probabilite))
+
+    total_prob = sum(prob for _, prob in probabilites)
+
+    # [DIFFÉRENCE 1] impasse : aucune ville restante n'est accessible
+    if total_prob == 0:
+        return [(ville, 1 / len(probabilites)) for ville, _ in probabilites]
+
+    probabilites = [(ville, prob / total_prob) for ville, prob in probabilites]
+    return probabilites
+
+
+# Tirage par roulette selon les probabilités
+def choisir_prochaine_ville(probabilites):
+    rand = random.random()
+    prob_cumulative = 0
+
+    for ville, prob in probabilites:
+        prob_cumulative += prob
+        if rand <= prob_cumulative:
+            return ville
+
+    # [DIFFÉRENCE 2] sécurité contre les erreurs d'arrondi
+    return probabilites[-1][0]
+
+
+# Phase de mise à jour : tau_ij <- rho * tau_ij + somme(Q / L_k)
+def mettre_a_jour_pheromones(chemins):
+    # Évaporation sur toutes les arêtes
+    for i in range(len(pheromone_matrix)):
+        for j in range(len(pheromone_matrix[i])):
+            pheromone_matrix[i][j] *= taux_evaporation
+
+    # Dépôt : chaque fourmi dépose Q / L_k sur les arêtes de son tour
+    for chemin in chemins:
+        distance = calculer_distance_totale(chemin)
+        for i in range(len(chemin) - 1):
+            pheromone_matrix[chemin[i]][chemin[i + 1]] += depot_pheromones / distance
+        pheromone_matrix[chemin[-1]][chemin[0]] += depot_pheromones / distance
+
+
+# Boucle principale de l'ACO
+def colonie_de_fourmis(nb_fourmis, nb_iterations):
+    meilleur_chemin = None
+    meilleure_distance = float('inf')
+
+    for iteration in range(nb_iterations):
+        chemins_fourmis = [tour_de_fourmi() for _ in range(nb_fourmis)]
+        mettre_a_jour_pheromones(chemins_fourmis)
+
+        meilleur_chemin_actuel = min(chemins_fourmis, key=calculer_distance_totale)
+        meilleure_distance_actuelle = calculer_distance_totale(meilleur_chemin_actuel)
+
+        # Mise à jour de la meilleure solution trouvée S*
+        if meilleure_distance_actuelle < meilleure_distance:
+            meilleur_chemin = meilleur_chemin_actuel
+            meilleure_distance = meilleure_distance_actuelle
+
+    # [DIFFÉRENCE 3] on renvoie aussi la distance
+    return meilleur_chemin, meilleure_distance
+
+
+# Paramètres de l'ACO
+nb_iterations_aco = 100
+
+# Appliquer l'algorithme
+chemin_final, distance_finale = colonie_de_fourmis(num_ants, nb_iterations_aco)
+
+# Afficher les résultats
+print("Meilleur Chemin:", chemin_final)
+print("Distance Totale:", distance_finale)
